@@ -2,6 +2,7 @@
 
 import base64
 import binascii
+from hashlib import sha256
 import json
 import logging
 import os
@@ -106,27 +107,19 @@ def _subscribe_for_notifications(user_id, email):
         raise RuntimeError("Notification configuration is missing.")
 
     sns, dynamodb = _aws_clients()
-    subscription = sns.subscribe(
-        TopicArn=topic_arn,
-        Protocol="email",
-        Endpoint=email.strip(),
-        ReturnSubscriptionArn=True,
-    )
-    subscription_arn = subscription["SubscriptionArn"]
-    sns.set_subscription_attributes(
-        SubscriptionArn=subscription_arn,
-        AttributeName="FilterPolicyScope",
-        AttributeValue="MessageAttributes",
-    )
-    sns.set_subscription_attributes(
-        SubscriptionArn=subscription_arn,
-        AttributeName="FilterPolicy",
-        AttributeValue=json.dumps({"requester_id": [user_id]}),
-    )
+    email = email.strip()
+    # A topic belongs to one requester and address. A pending subscription can
+    # never receive another requester's details while SNS applies filters.
+    digest = sha256(f"{user_id}:{email}".encode()).hexdigest()
+    name = topic_arn.rsplit(":", 1)[-1] + "-requester-" + digest
+    private_topic = sns.create_topic(Name=name, Attributes={
+        "DisplayName": "Repair Cafe Status Updates",
+    })["TopicArn"]
+    sns.subscribe(TopicArn=private_topic, Protocol="email", Endpoint=email)
     dynamodb.Table(users_table_name).update_item(
         Key={"user_id": user_id},
-        UpdateExpression="SET notification_email = :email, notification_subscription_arn = :arn",
-        ExpressionAttributeValues={":email": email.strip(), ":arn": subscription_arn},
+        UpdateExpression="SET notification_email = :email, notification_topic_arn = :arn",
+        ExpressionAttributeValues={":email": email, ":arn": private_topic},
     )
 
 
@@ -173,21 +166,42 @@ def _update_status_and_notify(user_id, is_volunteer, request_id, status):
 
 def _notify_status_change(request, old_status, status):
     try:
-        sns, _ = _aws_clients()
+        sns, dynamodb = _aws_clients()
         sign_in_url = os.environ["FRONTEND_WEBSITE_URL"]
-        sns.publish(
-            TopicArn=os.environ["NOTIFICATIONS_TOPIC_ARN"],
-            Subject="Repair Cafe update available",
-            # Keep the email generic: SNS filter-policy changes are eventually
-            # consistent, so a new subscription must never receive request data.
-            Message=(
-                "A repair request you follow has an update. Sign in to Repair Cafe to view it."
-                f"\n\n{sign_in_url}"
-            ),
-            MessageAttributes={
-                "requester_id": {"DataType": "String", "StringValue": request["requester_id"]}
-            },
-        )
+        shared_topic = os.environ["NOTIFICATIONS_TOPIC_ARN"]
+        requester = dynamodb.Table(os.environ["USERS_TABLE_NAME"]).get_item(
+            Key={"user_id": request["requester_id"]}, ConsistentRead=True,
+        ).get("Item", {})
+        private_topic = requester.get("notification_topic_arn")
+        if private_topic:
+            next_step = {
+                "Claimed": "A volunteer has picked up your request. You can follow its progress in Repair Cafe.",
+                "In Progress": "Repair work is underway. Sign in to follow progress and read available notes.",
+                "Completed": "Sign in to review the repair notes and acknowledge the completed outcome.",
+                "Unresolved": "Sign in to review the findings and acknowledge the unresolved outcome.",
+                "Submitted": "Your request is available for another volunteer to claim.",
+            }[status]
+            sns.publish(
+                TopicArn=private_topic,
+                Subject=f"Repair Cafe: {status}",
+                Message=(
+                    f"Your repair request has been updated.\n\n"
+                    f"Item: {request['item_name']}\n"
+                    f"Request ID: {request['request_id']}\n"
+                    f"Status: {old_status} → {status}\n\n"
+                    f"{next_step}\n\n{sign_in_url}"
+                ),
+            )
+        else:
+            # Existing subscriptions continue to receive the generic alert.
+            sns.publish(
+                TopicArn=shared_topic,
+                Subject="Repair Cafe update available",
+                Message=f"A repair request you follow has an update. Sign in to view it.\n\n{sign_in_url}",
+                MessageAttributes={
+                    "requester_id": {"DataType": "String", "StringValue": request["requester_id"]}
+                },
+            )
         admin_topic_arn = os.environ.get("ADMIN_REQUESTS_TOPIC_ARN")
         if admin_topic_arn:
             sns.publish(
@@ -302,9 +316,9 @@ def _create_request(event, requester_id):
     item_name = body.get("item_name")
     description = body.get("description")
     if not isinstance(item_name, str) or not 1 <= len(item_name.strip()) <= 120:
-        return _response(400, {"error": "Item name must be 1–120 characters."})
+        return _response(400, {"error": "Item name must be 1â€“120 characters."})
     if not isinstance(description, str) or not 1 <= len(description.strip()) <= 2000:
-        return _response(400, {"error": "Description must be 1–2,000 characters."})
+        return _response(400, {"error": "Description must be 1â€“2,000 characters."})
 
     category = body.get("category", "Other")
     if category not in ("Electronics", "Household", "Clothing", "Bicycle", "Other"):
@@ -1048,7 +1062,7 @@ def lambda_handler(event, context):
             return _response(400, {"error": str(error)})
         return _summarize(source)
     if action == "store_extraction":
-        # Called by Step Functions — raises on error so the state machine catches it.
+        # Called by Step Functions â€” raises on error so the state machine catches it.
         return _store_extraction(event)
     if action == "store_extraction_failure":
         return _store_extraction_failure(event)

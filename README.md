@@ -1,10 +1,10 @@
-# Fix-It Lab Repair Café
+# Fix-It Lab Repair CafÃ©
 
 Fix-It Lab helps requesters and volunteer fixers document item repairs. Amazon Textract reads uploaded labels, and Amazon Bedrock drafts a handoff from repair notes for volunteer review.
 
 ## Architecture
 
-[Deployed AWS architecture](presentation/architecture.html) uses S3 for the React site and private attachments, Cognito for authentication, API Gateway for JWT verification, Lambda for application logic, and DynamoDB for repair records. DynamoDB supports the status, requester and volunteer access patterns using indexes and on-demand capacity. Flexible records hold notes and AI results, with queries and filters for the supported search patterns. Step Functions runs extraction, SNS sends status email to confirmed subscribers, and CloudWatch captures operational logs. The frontend uses Amplify’s Cognito client library. GitHub Actions and Terraform deploy the infrastructure and publish the frontend to S3.
+[Deployed AWS architecture](presentation/architecture.html) uses S3 for the React site and private attachments, Cognito for authentication, API Gateway for JWT verification, Lambda for application logic, and DynamoDB for repair records. DynamoDB supports the status, requester and volunteer access patterns using indexes and on-demand capacity. Flexible records hold notes and AI results, with queries and filters for the supported search patterns. Step Functions runs extraction, SNS sends status email to confirmed subscribers, and CloudWatch captures operational logs. The frontend uses Amplifyâ€™s Cognito client library. GitHub Actions and Terraform deploy the infrastructure and publish the frontend to S3.
 
 ## Setup
 
@@ -12,19 +12,19 @@ Use the course AWS account, GitHub deployment environment and shared Terraform s
 
 In GitHub Actions, open **Repair Cafe terraform_apply and terraform_destroy**, select **Run workflow**, choose `final-demo`, `terraform_apply` and the approved environment. For the classroom demo enable **volunteer_demo** and leave **admin_email** empty. Standard apply can optionally grant the supplied roster account Admins membership and subscribe it to admin alerts. The admin recipient confirms the SNS subscription in email. Keep the same mode for an existing state.
 
-The clean volunteer apply in `OGxLuxuries` took **1m 37s** and created seven repairs. The preceding teardown took **2m**. Check the workflow conclusion and open **Website** in the successful run summary. [Clean apply](https://github.com/TEAM-LOGA/swen-514-repair-cafe/actions/runs/46305209205) · [Teardown](https://github.com/TEAM-LOGA/swen-514-repair-cafe/actions/runs/46305174444)
+The clean volunteer apply in `OGxLuxuries` took **1m 37s** and created seven repairs. The preceding teardown took **2m**. Check the workflow conclusion and open **Website** in the successful run summary. [Clean apply](https://github.com/TEAM-LOGA/swen-514-repair-cafe/actions/runs/46305209205) Â· [Teardown](https://github.com/TEAM-LOGA/swen-514-repair-cafe/actions/runs/46305174444)
 
 ## Application walkthrough
 
-1. Sign in as the requester and enter the email where you want status alerts. Select **Subscribe to updates** and confirm the AWS message in that inbox before testing delivery.
+1. Sign in as the requester and enter the email where you want status alerts. Select **Subscribe to updates** and confirm the AWS message in that inbox before testing delivery. If you originally subscribed to generic alerts, subscribe again to activate detailed messages showing the item, status change and next step.
 2. Submit an item name, category and symptoms. Attach the [sample label](docs/demo-repair-label.png). An unsupported file such as a plain-text document should show an error before submission. For OCR, use a clear JPEG or PNG. Open the extracted text, review confidence, correct a line and save it.
 3. Sign in as a volunteer in a separate browser profile. Search by item name, then **Claim** the repair. It moves to **Claimed**. Use **Release** to make an active repair available again. Set **In Progress** when work begins and save observations, diagnostics or repair steps.
 4. Select **Open saved handoff**, then **Generate handoff draft**. Confirm that the text reflects the saved notes. Edit and approve the draft, then reopen it. With zero saved notes, the app asks you to save a note before invoking Bedrock. A model error leaves the previous draft available.
-5. Mark the repair **Completed** or **Unresolved**. Check the confirmed inbox for an SNS message. Refresh the requester’s workspace, open the terminal outcome and acknowledge it. Use **My repair history** to filter completed and unresolved work. Sign out in both sessions.
+5. Mark the repair **Completed** or **Unresolved**. Check the confirmed inbox for an SNS message. Refresh the requesterâ€™s workspace, open the terminal outcome and acknowledge it. Use **My repair history** to filter completed and unresolved work. Sign out in both sessions.
 
 The volunteer fixture includes `requester@repaircafe.com`, `requester-b@repaircafe.com`, `volunteer-a@repaircafe.com` and `volunteer-b@repaircafe.com`. Ask the team for the classroom demo credential. **Reading Light** belongs to the second requester and has two notes. The keyboard and fan show active work, the bicycle bell shows a completed and acknowledged repair, and the backpack zipper shows an unresolved repair.
 
-[Requester workspace](docs/requester-workflow.png) · [Approved volunteer handoff](docs/volunteer-handoff.png)
+[Requester workspace](docs/requester-workflow.png) Â· [Approved volunteer handoff](docs/volunteer-handoff.png)
 
 ## Troubleshooting and cleanup
 

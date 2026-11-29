@@ -93,13 +93,13 @@ resource "aws_iam_role_policy" "backend" {
         Sid      = "PublishRepairStatus"
         Effect   = "Allow"
         Action   = "sns:Publish"
-        Resource = concat([var.notifications_topic_arn], var.admin_requests_topic_arns)
+        Resource = concat([var.notifications_topic_arn, "${var.notifications_topic_arn}-requester-*"], var.admin_requests_topic_arns)
       },
       {
         Sid      = "SubscribeRequesterEmail"
         Effect   = "Allow"
         Action   = "sns:Subscribe"
-        Resource = var.notifications_topic_arn
+        Resource = "${var.notifications_topic_arn}-requester-*"
         Condition = {
           StringEquals = {
             "sns:Protocol" = "email"
@@ -107,11 +107,10 @@ resource "aws_iam_role_policy" "backend" {
         }
       },
       {
-        # SNS does not support resource-level scoping for this action.
-        Sid      = "FilterRequesterSubscription"
+        Sid      = "CreateRequesterNotificationTopic"
         Effect   = "Allow"
-        Action   = "sns:SetSubscriptionAttributes"
-        Resource = "*"
+        Action   = "sns:CreateTopic"
+        Resource = "${var.notifications_topic_arn}-requester-*"
       },
       {
         # These Textract operations do not support resource-level IAM scoping.

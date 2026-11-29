@@ -296,6 +296,16 @@ jobs:
           empty_buckets(state.get("values", {}).get("root_module", {}))
           PY
 
+      - name: Remove requester notification topics
+        if: inputs.action == 'terraform_destroy'
+        run: |
+          if topic=$(terraform output -raw notifications_topic_arn 2>/dev/null) && [[ "$topic" == arn:*:sns:*:*:* ]]; then
+            topics=$(aws sns list-topics --output json)
+            while IFS= read -r arn; do
+              aws sns delete-topic --topic-arn "$arn"
+            done < <(jq -r --arg prefix "${topic}-requester-" '.Topics[].TopicArn | select(startswith($prefix))' <<< "$topics")
+          fi
+
       - name: Destroy application infrastructure
         if: inputs.action == 'terraform_destroy'
         run: terraform destroy -auto-approve -lock-timeout=5m
