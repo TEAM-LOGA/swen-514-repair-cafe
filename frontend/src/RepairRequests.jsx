@@ -10,6 +10,7 @@ const POLL_MAX_ATTEMPTS = 20; // ~1 minute total
 
 export default function RepairRequests({ config }) {
   const [requests, setRequests] = useState([]);
+  const [subscriptionMessage, setSubscriptionMessage] = useState("");
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -254,6 +255,7 @@ export default function RepairRequests({ config }) {
         method: "POST",
         body: {
           item_name: fields.get("item_name"),
+          category: fields.get("category"),
           description: fields.get("description"),
         },
       });
@@ -306,11 +308,24 @@ export default function RepairRequests({ config }) {
   return (
     <section aria-labelledby="requests-heading">
       <h3 id="requests-heading">My repair requests</h3>
+      <form onSubmit={async event => {
+        event.preventDefault();
+        const email = new FormData(event.currentTarget).get("email");
+        try {
+          const result = await apiRequest(config, "/me/notifications", {method: "POST", body: {email}});
+          setSubscriptionMessage(result.message);
+        } catch (error) { setSubscriptionMessage(error.message); }
+      }}>
+        <label>Status notification email <input name="email" type="email" required /></label>
+        <button>Subscribe to updates</button>
+        {subscriptionMessage && <p role="status">{subscriptionMessage}</p>}
+      </form>
       <form onSubmit={submitRequest}>
         <fieldset disabled={isBusy}>
           <legend>Submit a repair request</legend>
           <p><label htmlFor="item-name">Item name</label><br />
             <input id="item-name" name="item_name" maxLength={120} required /></p>
+          <p><label>Category <select name="category" required defaultValue=""><option value="" disabled>Choose a category</option>{["Electronics", "Household", "Clothing", "Bicycle", "Other"].map(value => <option key={value}>{value}</option>)}</select></label></p>
           <p><label htmlFor="description">Problem description</label><br />
             <textarea id="description" name="description" maxLength={2000} required /></p>
 

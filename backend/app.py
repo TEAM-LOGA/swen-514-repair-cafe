@@ -17,7 +17,7 @@ LOGGER = logging.getLogger(__name__)
 
 REQUEST_PAGE_SIZE = 50
 REQUEST_LIST_FIELDS = ("request_id", "item_name", "description", "status", "created_at")
-REQUEST_STATUSES = ("Submitted", "In Progress", "Completed", "Unresolved")
+REQUEST_STATUSES = ("Claimed", "Submitted", "In Progress", "Completed", "Unresolved")
 
 # Max file size allowed for presigned upload URLs (10 MB).
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
@@ -133,7 +133,7 @@ def _subscribe_for_notifications(user_id, email):
 def _update_status_and_notify(user_id, is_volunteer, request_id, status):
     from boto3.dynamodb.conditions import Attr
 
-    if status not in REQUEST_STATUSES:
+    if status not in {"Submitted", "In Progress", "Completed", "Unresolved"}:
         raise ValueError("status must be Submitted, In Progress, Completed, or Unresolved.")
     if not os.environ.get("NOTIFICATIONS_TOPIC_ARN"):
         raise RuntimeError("Notification configuration is missing.")
@@ -233,9 +233,7 @@ def _summarize(source):
             system=[{"text": SUMMARY_INSTRUCTIONS}],
             messages=[{"role": "user", "content": [{"text": json.dumps(source)}]}],
             inferenceConfig={"maxTokens": 1024},
-            additionalModelRequestFields={
-                "thinking": {"type": "disabled"},
-            },
+
         )
         summary = "\n".join(
             block["text"]
@@ -308,11 +306,15 @@ def _create_request(event, requester_id):
     if not isinstance(description, str) or not 1 <= len(description.strip()) <= 2000:
         return _response(400, {"error": "Description must be 1–2,000 characters."})
 
+    category = body.get("category", "Other")
+    if category not in ("Electronics", "Household", "Clothing", "Bicycle", "Other"):
+        return _response(400, {"error": "Choose a valid category."})
     # Ownership and status come from the server, never from the form.
     request = {
         "request_id": str(uuid4()),
         "requester_id": requester_id,
         "item_name": item_name.strip(),
+        "category": category,
         "description": description.strip(),
         "status": "Submitted",
         "created_at": datetime.now(timezone.utc).isoformat(timespec="microseconds"),
@@ -524,13 +526,16 @@ def _change_request_claim(user_id, request_id, claim):
     table = _requests_table()
     values = {":updated_at": datetime.now(timezone.utc).isoformat()}
     if claim:
-        old_status, new_status = "Submitted", "In Progress"
+        old_status, new_status = "Submitted", "Claimed"
         update = "SET #status = :status, updated_at = :updated_at, volunteer_id = :volunteer"
         condition = Attr("volunteer_id").not_exists() & Attr("requester_id").ne(user_id)
         values[":volunteer"] = user_id
         conflict = "This repair request is no longer available to claim."
     else:
-        old_status, new_status = "In Progress", "Submitted"
+        old_status = table.get_item(Key={"request_id": request_id}, ConsistentRead=True).get("Item", {}).get("status")
+        if old_status not in {"Claimed", "In Progress"}:
+            return _response(409, {"error": "Only active claims can be released."})
+        new_status = "Submitted"
         update = "SET #status = :status, updated_at = :updated_at REMOVE volunteer_id"
         condition = Attr("volunteer_id").eq(user_id)
         conflict = "You can only release a repair request that is in progress and assigned to you."
@@ -935,6 +940,17 @@ def lambda_handler(event, context):
                 LOGGER.error("Repair history operation failed: %s", type(error).__name__)
                 return _response(500, {"error": "Unable to load or confirm repair history."})
 
+        if route in {f"{method} /requests/{{request_id}}/summaries" for method in ("GET", "POST", "PATCH")}:
+            if not is_volunteer:
+                return _response(403, {"error": "Only the assigned volunteer can manage handoffs."})
+            try:
+                from handoff import manage_handoff
+                return manage_handoff(route.split()[0], path_params["request_id"], user_id, event)
+            except ValueError as error:
+                return _response(400, {"error": str(error)})
+            except Exception as error:
+                LOGGER.error("Handoff operation failed: %s", type(error).__name__)
+                return _response(502, {"error": "Could not complete the handoff. Please retry."})
         if route == "POST /me/notifications":
             try:
                 body = _request_body(event)

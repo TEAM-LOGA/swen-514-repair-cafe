@@ -8,8 +8,14 @@ from seed_cognito_users import aws_call, cognito
 
 
 DEMO_PASSWORD = "password"
-DEMO_ROLES = {"requester", "volunteer-a", "volunteer-b"}
+DEMO_ROLES = {"requester", "requester-b", "volunteer-a", "volunteer-b"}
 FIXTURES = (
+    {
+        "slug": "reading-light", "item_name": "Reading Light",
+        "requester": "requester-b", "category": "Electronics",
+        "description": "The light flickers.", "status": "Claimed", "volunteer": "volunteer-b",
+        "note": {"observations": "The light flickered during intake."},
+    },
     {
         "slug": "desk-lamp",
         "item_name": "Desk Lamp",
@@ -75,8 +81,8 @@ FIXTURES = (
 
 
 def confirm_accounts(pool_id, identities):
-    if set(identities) != DEMO_ROLES or len({user["sub"] for user in identities.values()}) != 3:
-        raise SystemExit("Terraform must provide three distinct volunteer demo identities.")
+    if set(identities) != DEMO_ROLES or len({user["sub"] for user in identities.values()}) != 4:
+        raise SystemExit("Terraform must provide four distinct volunteer demo identities.")
 
     accounts = []
     for role, identity in identities.items():
@@ -101,13 +107,14 @@ def confirm_accounts(pool_id, identities):
 
 
 def repair_fixture(fixture, identities, created_at):
-    requester_id = identities["requester"]["sub"]
+    requester_id = identities[fixture.get("requester", "requester")]["sub"]
     request_id = f"volunteer-demo-{fixture['slug']}-{requester_id}"
     request = {
         "request_id": request_id,
         "requester_id": requester_id,
         "item_name": fixture["item_name"],
         "description": fixture["description"],
+        "category": fixture.get("category", "Household"),
         "status": fixture["status"],
         "created_at": created_at.isoformat(),
     }
@@ -151,6 +158,10 @@ def seed_repair(request, note, tables):
     writes = [conditional_put(tables["requests"], request, "request_id")]
     if note:
         writes.append(conditional_put(tables["records"], note, "record_key"))
+    if note and request["item_name"] == "Reading Light":
+        followup = dict(note, record_key=note["record_key"] + "-2",
+                        observations="Recorded the label for the next volunteer.")
+        writes.append(conditional_put(tables["records"], followup, "record_key"))
     result = aws_call(
         "dynamodb",
         "transact-write-items",
