@@ -1,131 +1,41 @@
-# swen-514-repair-cafe
+# Fix-It Lab Repair Café
 
-Repair Cafe is a course project for connecting people who need an item repaired with volunteer fixers. The repository contains AWS infrastructure managed with Terraform, a Python Lambda backend, and a small static website.
+Fix-It Lab helps requesters and volunteer fixers document item repairs. Amazon Textract reads uploaded labels, and Amazon Bedrock drafts a handoff from repair notes for volunteer review.
 
-## Current status
+## Architecture
 
-- Terraform provisions the AWS resources, including API Gateway, Lambda, Cognito, DynamoDB, S3, SNS, and the Bedrock permissions used by the backend.
-- The Lambda currently handles `GET /me`, plus `health` and `summarize` demo events when invoked directly.
+[Deployed AWS architecture](presentation/architecture.html) uses S3 for the React site and private attachments, Cognito for authentication, API Gateway for JWT verification, Lambda for application logic, and DynamoDB for repair records. DynamoDB supports the status, requester and volunteer access patterns using indexes and on-demand capacity. Flexible records hold notes and AI results, with queries and filters for the supported search patterns. Step Functions runs extraction, SNS sends status email to confirmed subscribers, and CloudWatch captures operational logs. The frontend uses Amplify’s Cognito client library. GitHub Actions and Terraform deploy the infrastructure and publish the frontend to S3.
 
+## Setup
 
-## Technology
+Use the course AWS account, GitHub deployment environment and shared Terraform state bucket. Configure `AWS_REGION`, `TF_STATE_BUCKET` and `BEDROCK_MODEL_ARN` as Actions variables. Configure `TF_STATE_KEY` with `state/<environment>/terraform.tfstate` and the AWS credential secrets for that environment. Standard mode also needs `DEMO_COGNITO_USERS`, a secret JSON object mapping at least four addresses to passwords that meet the standard Cognito policy. The first two addresses in case-insensitive alphabetical order are the sample requesters. The third and fourth are assigned to Volunteers.
 
-- AWS Lambda with Python 3.13 and Boto3
-- Amazon API Gateway HTTP API
-- Amazon Cognito User Pool
-- Amazon DynamoDB
-- Amazon S3
-- Amazon SNS
-- Amazon Bedrock
-- Terraform
+In GitHub Actions, open **Repair Cafe terraform_apply and terraform_destroy**, select **Run workflow**, choose `final-demo`, `terraform_apply` and the approved environment. For the classroom demo enable **volunteer_demo** and leave **admin_email** empty. Standard apply can optionally grant the supplied roster account Admins membership and subscribe it to admin alerts. The admin recipient confirms the SNS subscription in email. Keep the same mode for an existing state.
 
-## Repository layout
+The clean volunteer apply in `OGxLuxuries` took **1m 37s** and created seven repairs. The preceding teardown took **2m**. Check the workflow conclusion and open **Website** in the successful run summary. [Clean apply](https://github.com/TEAM-LOGA/swen-514-repair-cafe/actions/runs/46305209205) · [Teardown](https://github.com/TEAM-LOGA/swen-514-repair-cafe/actions/runs/46305174444)
 
-```text
-backend/                         Lambda handler and sample events
-frontend/                        Static website files
-terraform/                       AWS infrastructure configuration
-  modules/                       Reusable Terraform modules
-.github/workflows/main.yml       Manual Terraform deploy/destroy workflow
-```
+## Application walkthrough
 
-## Prerequisites
+1. Sign in as the requester and enter the email where you want status alerts. Select **Subscribe to updates** and confirm the AWS message in that inbox before testing delivery.
+2. Submit an item name, category and symptoms. Attach the [sample label](docs/demo-repair-label.png). An unsupported file such as a plain-text document should show an error before submission. For OCR, use a clear JPEG or PNG. Open the extracted text, review confidence, correct a line and save it.
+3. Sign in as a volunteer in a separate browser profile. Search by item name, then **Claim** the repair. It moves to **Claimed**. Use **Release** to make an active repair available again. Set **In Progress** when work begins and save observations, diagnostics or repair steps.
+4. Select **Open saved handoff**, then **Generate handoff draft**. Confirm that the text reflects the saved notes. Edit and approve the draft, then reopen it. With zero saved notes, the app asks you to save a note before invoking Bedrock. A model error leaves the previous draft available.
+5. Mark the repair **Completed** or **Unresolved**. Check the confirmed inbox for an SNS message. Refresh the requester’s workspace, open the terminal outcome and acknowledge it. Use **My repair history** to filter completed and unresolved work. Sign out in both sessions.
 
-- An AWS account and credentials with permission to manage the resources in `terraform/`.
-- Terraform state bucket and GitHub Actions environment configuration (for the GitHub Actions deployment below).
-- Access to the selected Amazon Bedrock model or inference profile in the deployment account and Region.
-- Python 3.13 for running or packaging the backend locally
-- AWS CLI for optional local AWS checks.
+The volunteer fixture includes `requester@repaircafe.com`, `requester-b@repaircafe.com`, `volunteer-a@repaircafe.com` and `volunteer-b@repaircafe.com`. Ask the team for the classroom demo credential. **Reading Light** belongs to the second requester and has two notes. The keyboard and fan show active work, the bicycle bell shows a completed and acknowledged repair, and the backpack zipper shows an unresolved repair.
 
-## Clone the repository
+[Requester workspace](docs/requester-workflow.png) · [Approved volunteer handoff](docs/volunteer-handoff.png)
 
-```sh
-git clone https://github.com/TEAM-LOGA/swen-514-repair-cafe.git
-cd swen-514-repair-cafe
-```
+## Troubleshooting and cleanup
 
-## Development Workflow
+- If the site cannot initialize, open the website URL from the successful run and check its sibling `config.json`. For local presentation panes, restart the presentation server with that URL after a rebuild.
+- If a claim conflicts, refresh the list. For low-confidence OCR, use a better-lit photo and review the text. The UI automatically extracts the first successful attachment, and reopening a session does not restore prior OCR into the requester view.
+- If a Bedrock draft fails, verify model availability in the selected Region and check the backend CloudWatch logs for the failure class. Retry from saved notes.
+- If email is missing, check whether the subscription confirmation arrived and was clicked. Allow SNS time to apply its filter before testing another status update.
+- To tear down, choose the same environment and mode and run `terraform_destroy`. This deletes application accounts, records and attachments. Check the successful **Destroy application infrastructure** step, the Terraform destroyed-resource count, and that the old website URL no longer serves the app. The course state bucket is shared infrastructure.
 
-1. Create a branch for your changes.
-2. Implement and test your changes locally.
-3. Open a pull request against the `main` branch.
-4. Review the changes and resolve any feedback.
-5. Merge after the required approvals and checks are complete.
+## Cost and development disclosure
 
-## Deploy with GitHub Actions
+The [AWS Pricing Calculator screenshot](presentation/aws-estimate.jpg) estimates **$9.89/month** and **$118.68 over 12 months** in US East (N. Virginia). It models 100 active users, 10,000 HTTP requests, 11,000 Lambda calls, 500 Textract pages, 500 OCR workflows, 2,000 SNS email deliveries, 5 GB S3, 1 GB DynamoDB with PITR, 1 GB log ingestion, and about 1,825 monthly Sonnet 4.6 handoffs at 600 input and 150 output tokens. It excludes taxes and models no incremental transfer charges. Bedrock is the main cost driver. Verify actual usage before budgeting and tear down course environments when finished.
 
-The workflow is manually run from **GitHub → Actions → Repair Cafe terraform_apply and terraform_destroy → Run workflow**. Select `terraform_apply` and the GitHub environment to deploy to.
-
-Configure these GitHub Actions **variables** for the selected environment (and the repository variable where applicable):
-
-| Name | Purpose |
-| --- | --- |
-| `AWS_REGION` | AWS Region, for example `us-east-1` |
-| `BEDROCK_MODEL_ARN` | Bedrock foundation model or inference profile ARN |
-| `TF_STATE_BUCKET` | Existing S3 bucket for Terraform state |
-
-Configure these GitHub Actions **secrets** for the selected environment:
-
-| Name | Purpose |
-| --- | --- |
-| `TF_STATE_KEY` | Must be `state/<environment-name>/terraform.tfstate`, matching the selected GitHub environment |
-| `AWS_ACCESS_KEY_ID` | AWS access key for deployment |
-| `AWS_SECRET_ACCESS_KEY` | AWS secret access key for deployment |
-| `AWS_SESSION_TOKEN` | Optional session token when using temporary AWS credentials |
-
-The workflow builds a Python 3.13 Lambda ZIP, runs Terraform, uploads the frontend files, and writes the website and API URLs into the workflow run **Summary** when successful. The Terraform environment name remains `dev`; the selected GitHub environment selects deployment credentials and the state key.
-
-> **Caution:** `terraform_destroy` deletes the application infrastructure. Use it only when you intend to remove that environment.
-
-## Run the optional volunteer demo
-
-Demo mode creates a synthetic requester, two volunteers, and six example repairs. Use a GitHub environment dedicated to demo data. Start with empty Terraform state for the first deployment of this version.
-
-1. Open the [Repair Cafe workflow](https://github.com/TEAM-LOGA/swen-514-repair-cafe/actions/workflows/main.yml) and click **Run workflow**. Select the branch with the demo changes, choose `terraform_apply` and your demo environment, check **volunteer_demo**, and leave `admin_email` blank.
-2. Open the **Website** link in the successful run’s **Summary**.
-3. Use separate browser profiles to keep the three sessions open together. The password for each account is `password`.
-
-| Account | Sign-in email |
-| --- | --- |
-| Requester | `requester@repaircafe.com` |
-| Volunteer A | `volunteer-a@repaircafe.com` |
-| Volunteer B | `volunteer-b@repaircafe.com` |
-
-### Walk through the demo
-
-1. As the requester, open **My repair requests** to see **Desk Lamp** and **Wobbly Chair** waiting for a volunteer, **USB Keyboard** and **Portable Fan** in progress, **Bicycle Bell** completed and acknowledged, and **Backpack Zipper** unresolved and awaiting acknowledgement. Open the repair notes and use **My repair history** to filter terminal outcomes.
-2. As Volunteer A, find **USB Keyboard** and **Bicycle Bell** under **My claimed requests**. As Volunteer B, find **Portable Fan** and **Backpack Zipper**. Search for any of those items from the other volunteer’s dashboard to see who claimed it.
-3. Search for `dEsK lAmP` in both volunteer sessions. Claim the lamp as Volunteer A, then try the same claim from Volunteer B’s stale results to see the conflict. Release it from Volunteer A’s dashboard to make it available again.
-4. To try adding a note, changing the status, and acknowledging the outcome, submit a new repair. Claim it as either volunteer, add a note, mark it complete, then acknowledge it as the requester.
-5. To demonstrate document extraction, download the [sample repair label](docs/demo-repair-label.png) and attach it to a new request. After submission, open the extracted text to see the confidence scores. Use **Edit text** to correct a line and save it.
-
-Keep **volunteer_demo** checked for redeployments. The workflow restores the shared demo password and fills in any missing example requests. It preserves changes to existing requests. To remove the deployment, run `terraform_destroy` with **volunteer_demo** checked and select the same GitHub environment. This removes the demo accounts and application data in that environment.
-
-## Local Terraform setup
-
-Copy the example variables file and fill in the deployment values:
-
-```sh
-cd terraform
-cp terraform.tfvars.example terraform.tfvars
-```
-
-## API and backend notes
-
-The API base URL is the Terraform output `api_url`; the website URL is `frontend_website_url`. API Gateway requires a Cognito access token for its routes.
-
-Implemented API route:
-
-| Method and path | Behavior |
-| --- | --- |
-| `GET /me` | Returns a simple backend health message and the authenticated Cognito user ID |
-
-The backend also supports direct Lambda demo events. For example, `backend/events/health.json` checks the handler and `backend/events/summary.json` exercises the Bedrock summarization path. Invoke these through the Lambda test interface; they are not API Gateway request formats.
-
-The routes listed in `terraform/modules/api/main.tf` describe planned API surface. Until corresponding handlers are implemented in `backend/app.py`, those routes return `501` and should not be treated as working features.
-
-## Security and deployment notes
-
-- The standard deployment uses the HTTP S3 website endpoint. The volunteer demo uses the HTTPS S3 object endpoint for `index.html`.
-- Keep AWS credentials and other secrets in GitHub Actions secrets or an AWS credential provider, never in source control.
-- Review IAM permissions and Terraform plans before deploying changes.
+The team used Codex for feature implementation. The team reports reviewing changes through manual application test runs and GitHub Actions deployment status checks. Actions history independently records setup and teardown. Browser verification after the clean deployment confirmed the Bedrock draft, edit, approval and reopen workflow.
