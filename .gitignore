@@ -21,3 +21,5 @@ crash.*.log
 
 # Shared bucket policy contains participant account associations.
 /terraform/shared-state-bucket-policy.json
+
+__pycache__/
