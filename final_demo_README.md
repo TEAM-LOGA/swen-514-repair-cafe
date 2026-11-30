@@ -1,11 +1,16 @@
-# Run the Reveal.js presentation
+# Run the final demo presentation
 
-Deploy volunteer-demo mode in the approved environment before rehearsal. Copy **Website** from the latest successful run summary. With Node.js installed, run from the repo root:
+Deploy volunteer-demo mode in the approved environment before rehearsal. Copy **Website** from the successful run summary. With Node.js installed, run from the repo root:
 
 ```powershell
 .\scripts\serve-demo.ps1 -SiteUrl <website-url>
 ```
 
-Open http://localhost:3001/. The deck uses Reveal.js from jsDelivr. Use the arrow keys to advance between slides, **Esc** for overview, and **S** for speaker view and timing notes. Leave the local server running. On the live slide, sign in as the requester in the left pane and Volunteer A in the right. **R** reloads the panes and can restore existing sessions. Use **Log out** to end a session explicitly.
+Open http://localhost:3001/. Use **Previous** and **Next** to move between objectives, or use the arrow keys when the deck has focus. The same live app stays open as you advance. Follow the role changes inside the app using **Log out** and **Log in**.
 
-Rehearse the [application walkthrough](README.md#application-walkthrough) and budget six minutes for the live segment. Open the demo slide and verify both sessions before presenting. Confirm the requester SNS subscription in advance. Keep a separate browser profile on the deployed site as a fallback.
+Before presenting:
+
+- Have the requester and Volunteer A demo credentials ready. Start at slide 1 with the login form visible.
+- Have [the sample label](docs/demo-repair-label.png) ready to attach. Use a unique item name and follow that request through the deck.
+- As the requester, use **Subscribe to updates** with an inbox you can show. Confirm the AWS subscription in that inbox before rehearsal. Keep the inbox open in a separate tab for the SNS objective.
+- Leave the local server running. See the [application walkthrough](README.md#application-walkthrough) for more detail.
