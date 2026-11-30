@@ -1,4 +1,4 @@
-# Fix-It Lab Repair CafÃ©
+# Fix-It Lab Repair Cafe
 
 Fix-It Lab helps requesters and volunteer fixers document item repairs. Amazon Textract reads uploaded labels, and Amazon Bedrock drafts a handoff from repair notes for volunteer review.
 
