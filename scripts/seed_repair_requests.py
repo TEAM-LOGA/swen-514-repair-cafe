@@ -1,44 +1,28 @@
-"""Seed one sample request per confirmed demo user."""
-
+"""Seed the standard environment from the private four-account roster."""
+import json
 import os
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
-from seed_cognito_users import aws_call, cognito, roster
+from seed_cognito_users import cognito, roster
+from seed_volunteer_demo import FIXTURES, repair_fixture, seed_repair
 
 
 def main():
-    users = roster()
-    pool_id = os.environ["COGNITO_POOL_ID"]
-    table_name = os.environ["REQUESTS_TABLE_NAME"]
-    created_at = datetime.now(timezone.utc).isoformat(timespec="microseconds")
-    created = 0
-    for email in users:
-        user = cognito("admin-get-user", {"UserPoolId": pool_id, "Username": email})
-        requester_id = next(
-            (attribute["Value"] for attribute in user["UserAttributes"] if attribute["Name"] == "sub"),
-            None,
-        )
-        if not requester_id or not user["Enabled"] or user["UserStatus"] != "CONFIRMED":
-            raise SystemExit("A demo user is missing a confirmed Cognito identity.")
-
-        # Stable ID and conditional write preserve any edits on later deployments.
-        item = {
-            "request_id": f"demo-desk-lamp-{requester_id}",
-            "requester_id": requester_id,
-            "item_name": "Desk lamp",
-            "description": "The lamp will not turn on even with a new bulb.",
-            "status": "Submitted",
-            "created_at": created_at,
-        }
-        result = aws_call("dynamodb", "put-item", {
-            "TableName": table_name,
-            "Item": {name: {"S": value} for name, value in item.items()},
-            "ConditionExpression": "attribute_not_exists(request_id)",
-        }, "ConditionalCheckFailedException")
-        if result is not None:
-            created += 1
-
-    print(f"Sample repair requests: {created} created, {len(users) - created} already present.")
+    emails = sorted(roster(), key=str.casefold)
+    if len(emails) < 4:
+        raise SystemExit("Standard setup requires at least four distinct roster accounts.")
+    identities = {}
+    for role, email in zip(("requester", "requester-b", "volunteer-a", "volunteer-b"), emails):
+        account = {"UserPoolId": os.environ["COGNITO_POOL_ID"], "Username": email}
+        user = cognito("admin-get-user", account)
+        identities[role] = {"sub": next(a["Value"] for a in user["UserAttributes"] if a["Name"] == "sub")}
+        if role.startswith("volunteer"):
+            cognito("admin-add-user-to-group", {**account, "GroupName": "Volunteers"})
+    tables = json.loads(os.environ["DEMO_TABLE_NAMES"])
+    today = datetime.now(timezone.utc).replace(microsecond=0)
+    for days, fixture in enumerate(FIXTURES, 1):
+        request, note = repair_fixture(fixture, identities, today - timedelta(days=days))
+        seed_repair(request, note, tables)
 
 
 if __name__ == "__main__":

@@ -12,7 +12,7 @@ from pathlib import Path
 def roster():
     try:
         users = json.loads(os.environ.get("DEMO_COGNITO_USERS", ""))
-        if not isinstance(users, dict) or not users:
+        if not isinstance(users, dict) or len(users) < 4:
             raise ValueError
         for email, password in users.items():
             if (
@@ -28,7 +28,7 @@ def roster():
             raise ValueError
         return users
     except ValueError:
-        sys.exit("Set DEMO_COGNITO_USERS to a JSON object of unique email addresses and Cognito-compliant passwords.")
+        sys.exit("Set DEMO_COGNITO_USERS to a JSON object of at least four unique email addresses and Cognito-compliant passwords.")
 
 
 def aws_call(service, operation, payload, expected_error=None):

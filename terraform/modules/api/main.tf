@@ -29,6 +29,8 @@ locals {
     "GET /requests/{request_id}/files/{file_id}",
     "POST /requests/{request_id}/extractions",
     "POST /requests/{request_id}/summaries",
+    "GET /requests/{request_id}/summaries",
+    "PATCH /requests/{request_id}/summaries",
     # Fetch results (or poll pending extraction jobs), then review/correct them.
     "GET /requests/{request_id}/ai-results/{result_id}",
     "PATCH /requests/{request_id}/ai-results/{result_id}"

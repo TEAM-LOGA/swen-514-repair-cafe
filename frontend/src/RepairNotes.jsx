@@ -15,6 +15,24 @@ export default function RepairNotes({ config, request, canWrite = false }) {
   const [message, setMessage] = useState("");
   const path = `/requests/${encodeURIComponent(request.request_id)}/notes`;
 
+  const [handoff, setHandoff] = useState(null);
+  const [draft, setDraft] = useState("");
+  const [handoffOpen, setHandoffOpen] = useState(false);
+  async function updateHandoff(method, reviewStatus) {
+    setBusy(true);
+    setError("");
+    try {
+      const body = method === "GET" ? undefined : {
+        version: handoff?.version || null, summary: draft, review_status: reviewStatus,
+      };
+      const result = await apiRequest(config, path.replace(/notes$/, "summaries"), {method, body});
+      setHandoff(result.handoff);
+      setDraft(result.handoff?.summary || "");
+      setHandoffOpen(true);
+    } catch (error) { setError(error.message); }
+    finally { setBusy(false); }
+  }
+
   async function load() {
     setBusy(true);
     setError("");
@@ -76,7 +94,7 @@ export default function RepairNotes({ config, request, canWrite = false }) {
           {!notes.length && <p>No repair notes yet.</p>}
           {notes.map((note) => (
             <article key={note.record_key}>
-              <p>{new Date(note.created_at).toLocaleString()} — Volunteer: {note.author_id}</p>
+              <p>{new Date(note.created_at).toLocaleString()} â€” Volunteer: {note.author_id}</p>
               {fields.map(([key, label]) => note[key] && (
                 <div key={key}><strong>{label}</strong>
                   <p style={{ whiteSpace: "pre-wrap" }}>{note[key]}</p>
@@ -86,6 +104,18 @@ export default function RepairNotes({ config, request, canWrite = false }) {
           ))}
         </>
       )}
+      {canWrite && <section aria-label="Repair handoff">
+        <button type="button" disabled={busy} onClick={() => updateHandoff("GET")}>Open saved handoff</button>
+        {handoffOpen && <>
+          <p>Bedrock uses saved repair notes. Review the draft before approving it.</p>
+          <button type="button" disabled={busy} onClick={() => updateHandoff("POST")}>Generate handoff draft</button>
+          {handoff && <div>
+            <label>Handoff ({handoff.review_status}) <textarea value={draft} maxLength={8000} onChange={e => setDraft(e.target.value)} /></label>
+            <button type="button" disabled={busy || !draft.trim()} onClick={() => updateHandoff("PATCH", "pending")}>Save edits</button>
+            <button type="button" disabled={busy || !draft.trim()} onClick={() => updateHandoff("PATCH", "approved")}>Approve handoff</button>
+          </div>}
+        </>}
+      </section>}
       {message && <p role="status">{message}</p>}
       {error && <p role="alert">{error}</p>}
     </section>

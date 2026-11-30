@@ -92,6 +92,7 @@ function RequestStatusControls({ config, request, onChanged, busy }) {
         <label>
           Change status{" "}
           <select value={status} onChange={(event) => setStatus(event.target.value)}>
+            {request.status === "Claimed" && <option disabled>Claimed</option>}
             <option>In Progress</option>
             <option>Completed</option>
             <option>Unresolved</option>
@@ -224,7 +225,7 @@ export default function VolunteerRequests({ config }) {
         busy={busy} pendingId={pendingId} />
       <RequestList config={config} showWork heading="My claimed requests" list={claimed} emptyMessage="You have no claimed requests."
         action={(request) => changeClaim(request, "DELETE")} actionLabel="Release"
-        canAct={(request) => request.status === "In Progress"}
+        canAct={(request) => ["Claimed", "In Progress"].includes(request.status)}
         busy={busy} pendingId={pendingId} />
     </section>
   );

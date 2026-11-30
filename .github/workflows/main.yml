@@ -8,7 +8,7 @@ on:
         type: string
         required: false
       volunteer_demo:
-        description: Provision three synthetic accounts and seed their repair workflow
+        description: Provision four synthetic accounts and seed their repair workflow
         type: boolean
         default: false
       action:
@@ -208,8 +208,8 @@ jobs:
           DEMO_COGNITO_USERS: ${{ secrets.DEMO_COGNITO_USERS }}
         run: |
           COGNITO_POOL_ID="$(terraform output -raw cognito_user_pool_id)"
-          REQUESTS_TABLE_NAME="$(terraform output -json database_table_names | jq -er '.requests')"
-          export COGNITO_POOL_ID REQUESTS_TABLE_NAME
+          DEMO_TABLE_NAMES="$(terraform output -json database_table_names)"
+          export COGNITO_POOL_ID DEMO_TABLE_NAMES
           python3 ../scripts/seed_repair_requests.py
 
       - name: Prepare volunteer demo accounts and repairs
@@ -295,6 +295,16 @@ jobs:
 
           empty_buckets(state.get("values", {}).get("root_module", {}))
           PY
+
+      - name: Remove requester notification topics
+        if: inputs.action == 'terraform_destroy'
+        run: |
+          if topic=$(terraform output -raw notifications_topic_arn 2>/dev/null) && [[ "$topic" == arn:*:sns:*:*:* ]]; then
+            topics=$(aws sns list-topics --output json)
+            while IFS= read -r arn; do
+              aws sns delete-topic --topic-arn "$arn"
+            done < <(jq -r --arg prefix "${topic}-requester-" '.Topics[].TopicArn | select(startswith($prefix))' <<< "$topics")
+          fi
 
       - name: Destroy application infrastructure
         if: inputs.action == 'terraform_destroy'
