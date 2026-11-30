@@ -2,6 +2,10 @@
 
 Fix-It Lab helps requesters and volunteer fixers document item repairs. Amazon Textract reads uploaded labels, and Amazon Bedrock drafts a handoff from repair notes for volunteer review.
 
+## Presentation
+
+[Fix-It Lab Repair Café — Final Demo](https://docs.google.com/presentation/d/1ZJ1Xnp2RbdiADHJc4QqTkoUiN2UZLXwZOhqcLFo94aY/edit)
+
 ## Architecture
 
 [Deployed AWS architecture](docs/aws-architecture.png) uses S3 for the React site and private attachments, Cognito for authentication, API Gateway for JWT verification, Lambda for application logic, and DynamoDB for repair records. DynamoDB supports the status, requester and volunteer access patterns using indexes and on-demand capacity. Flexible records hold notes and AI results, with queries and filters for the supported search patterns. Step Functions runs extraction, SNS sends status email to confirmed subscribers, and CloudWatch captures operational logs. The frontend uses Amplifyâ€™s Cognito client library. GitHub Actions and Terraform deploy the infrastructure and publish the frontend to S3.
