@@ -123,7 +123,6 @@ export default function App() {
     <main className="app-shell">
       <header className="site-header">
         <a className="brand" href="#top" aria-label="Fix-It Lab home">
-          <span className="brand-mark" aria-hidden="true">✳</span>
           <span>Fix-It Lab <span className="brand-light">Repair Cafe</span></span>
         </a>
         <span className="header-note">A little care goes a long way</span>
