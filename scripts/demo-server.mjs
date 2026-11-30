@@ -33,8 +33,11 @@ function makeServer(dir) {
     try {
       let pathname = decodeURIComponent(new URL(req.url, "http://x").pathname);
       if (pathname.endsWith("/")) pathname += "index.html";
-      const file = path.normalize(path.join(dir, pathname));
-      if (file !== dir && !file.startsWith(dir + path.sep)) {
+      const isArchitecture = dir === DECK_DIR && pathname === "/docs/aws-architecture.png";
+      const file = isArchitecture
+        ? path.join(root, "docs", "aws-architecture.png")
+        : path.normalize(path.join(dir, pathname));
+      if (!isArchitecture && file !== dir && !file.startsWith(dir + path.sep)) {
         res.writeHead(403).end("Forbidden");
         return;
       }

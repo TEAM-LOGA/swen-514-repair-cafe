@@ -4,7 +4,7 @@ Fix-It Lab helps requesters and volunteer fixers document item repairs. Amazon T
 
 ## Architecture
 
-[Deployed AWS architecture](presentation/architecture.html) uses S3 for the React site and private attachments, Cognito for authentication, API Gateway for JWT verification, Lambda for application logic, and DynamoDB for repair records. DynamoDB supports the status, requester and volunteer access patterns using indexes and on-demand capacity. Flexible records hold notes and AI results, with queries and filters for the supported search patterns. Step Functions runs extraction, SNS sends status email to confirmed subscribers, and CloudWatch captures operational logs. The frontend uses Amplifyâ€™s Cognito client library. GitHub Actions and Terraform deploy the infrastructure and publish the frontend to S3.
+[Deployed AWS architecture](docs/aws-architecture.png) uses S3 for the React site and private attachments, Cognito for authentication, API Gateway for JWT verification, Lambda for application logic, and DynamoDB for repair records. DynamoDB supports the status, requester and volunteer access patterns using indexes and on-demand capacity. Flexible records hold notes and AI results, with queries and filters for the supported search patterns. Step Functions runs extraction, SNS sends status email to confirmed subscribers, and CloudWatch captures operational logs. The frontend uses Amplifyâ€™s Cognito client library. GitHub Actions and Terraform deploy the infrastructure and publish the frontend to S3.
 
 ## Setup
 
