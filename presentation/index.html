@@ -1,38 +1,287 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Fix-It Lab Repair Café</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.2.1/dist/reveal.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.2.1/dist/theme/simple.css">
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fix-It Lab Repair Cafe · Final Demo</title>
 <style>
-:root { --r-background-color:#f5f7f2; --r-main-color:#20352c; --r-heading-color:#234633; --r-link-color:#315d46; --r-main-font:'Avenir Next','Segoe UI',sans-serif; --r-heading-font:var(--r-main-font); --r-main-font-size:34px; }
-.reveal .slides { text-align:left; }
-.reveal h2 { font-weight:700; margin-bottom:.6em; }
-.reveal p { color:#315d46; }
-.reveal .architecture { background:#fffefa; display:block; width:auto; max-width:100%; height:585px; object-fit:contain; margin:0 auto; border:1px solid #e2e9df; border-radius:12px; }
-.reveal .estimate { height:430px; width:auto; object-fit:contain; margin:0; }
-.panes { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
-.panes iframe { width:100%; height:515px; background:white; border:1px solid #e2e9df; border-radius:12px; margin:0; }
-.panes h3 { font-size:24px; }
-</style></head><body><div class="reveal"><div class="slides">
-<section><h2>Repair Café Workshop</h2><div>Fix-It Lab connects people with broken items to volunteer fixers.</div><p>Oliver · Laurena · Ashton · Gabriel</p><aside class="notes">30 sec · Oliver. Explain the community repair workflow.</aside></section>
-<section><h2>One repair, two workspaces</h2><div>The requester describes the item, selects a category and can attach a photo or document.</div><p>The volunteer searches, claims, records work and updates the outcome. The requester receives an update and acknowledges the result.</p><aside class="notes">45 sec · Oliver. Introduce the two roles and the saved repair history.</aside></section>
-<section><h2>Why this stack</h2><div>S3 serves the React frontend. Cognito issues user tokens. An HTTP API routes requests to Lambda.</div><p>DynamoDB indexes repairs by requester, volunteer and status. On-demand capacity fits uneven traffic. Search relies on key-based queries and filters, with less flexibility for ad hoc joins.</p><aside class="notes">60 sec · Ashton. Explain the access patterns and tradeoff.</aside></section>
-<section><h2>Deployed architecture</h2><a href="../docs/aws-architecture.png" target="_blank"><img class="architecture" src="../docs/aws-architecture.png" alt="Repair Cafe AWS application architecture and deployment flow"></a><aside class="notes">75 sec · Ashton. Follow the browser token, signed upload, extraction, storage and result.</aside></section>
-<section><h2>Two AI paths</h2><div>Textract reads labels and documents. The requester sees confidence and corrects the extracted text.</div><p>Bedrock drafts a volunteer handoff from saved repair notes. The assigned volunteer edits and approves the stored draft.</p><aside class="notes">60 sec · Gabriel. Explain human review and demonstrate an invalid input.</aside></section>
-<section><h2>AWS cost estimate</h2><div><a href="aws-estimate.jpg" target="_blank"><img class="estimate" src="aws-estimate.jpg" alt="AWS Pricing Calculator summary showing 9.89 USD monthly and 118.68 USD for 12 months"></a></div><p>N. Virginia · $9.89 per month · $118.68 over 12 months. Bedrock accounts for $8.02 per month.</p><aside class="notes">60 sec · Gabriel. Illustrative 100 users, 10,000 API requests, 500 OCR pages, 5 GB in S3, about 1,825 model calls monthly at 600 input and 150 output tokens. Low-volume transfer is omitted. Estimates vary with traffic.</aside></section>
-<section><h2>What we learned</h2><div>The Bedrock connection needed a request-authorized route from saved notes through model invocation to a stored review.</div><p>AWS usage costs accumulate with inference, logs and retained data. The Actions teardown removes the course stack when we stop using it.</p><aside class="notes">45 sec · Laurena. Mention the clean rebuild and the distinction between estimates and charges.</aside></section>
-<section><h2>Who built what</h2><div><strong>Oliver</strong> Volunteer claims, demo seeding and two-session presentation tooling.<br><strong>Laurena</strong> Login and dashboard layout and styling.<br><strong>Ashton</strong> Repair notes, outcome acknowledgment and searchable history.<br><strong>Gabriel</strong> Attachment processing, Textract and confidence review.</div><p>Codex assisted feature implementation. We checked behavior with manual application tests and reviewed deployment results in GitHub Actions.</p><aside class="notes">60 sec · Laurena. Each teammate gives their own example. Actions establishes deployment success.</aside></section><section id="live"><h2>Live repair workflow</h2><div class="panes">
-<div><h3>Requester</h3><iframe data-src="http://localhost:3000/index.html" title="Requester workspace"></iframe></div>
-<div><h3>Volunteer</h3><iframe data-src="http://127.0.0.1:3000/index.html" title="Volunteer workspace"></iframe></div>
-</div><aside class="notes">6 min · Open both panes before presenting. Reject an unsupported attachment, then submit the sample label and correct OCR. Claim the request, save a note, generate and approve a handoff. Mark the request complete and show the requester notification. Refresh and acknowledge the outcome. End with logout. Click outside a pane to return keyboard focus to the deck.</aside></section>
-<section><h2>From intake to handoff</h2><div>Follow a saved request across the requester and volunteer sessions.</div><p>Search repair history after closure. Keep a reviewed record for the next volunteer. Future work includes restoring previous OCR results in the UI and tracking notification retries.</p><aside class="notes">45 sec · Oliver. Close by connecting the repair record to future workshops.</aside></section></div></div>
-<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.2.1/dist/reveal.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.2.1/plugin/notes/notes.js"></script>
+  :root {
+    color-scheme: light;
+    --ink: #172b22;
+    --muted: #4a6254;
+    --line: #c9d8cb;
+    --accent: #245b40;
+    font-family: "Avenir Next", "Segoe UI", system-ui, sans-serif;
+    background: #eef3ec;
+    color: var(--ink);
+  }
+
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  .deck {
+    display: grid;
+    grid-template-rows: auto minmax(260px, 1fr) auto;
+    gap: 10px;
+    height: 100dvh;
+    padding: 10px clamp(12px, 2vw, 32px);
+  }
+
+  .deck-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 4px 16px;
+  }
+
+  .deck-header h1 { margin: 0; font-size: 1rem; }
+  .deck-header span { color: var(--muted); font-size: .875rem; }
+
+  iframe {
+    width: 100%;
+    height: 100%;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: #fff;
+  }
+
+  .deck-footer {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 12px clamp(12px, 2vw, 24px);
+  }
+
+  .objective-label {
+    margin: 0;
+    color: var(--accent);
+    font-size: .75rem;
+    font-weight: 750;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+  }
+
+  h2 {
+    margin: 3px 0 8px;
+    font-size: clamp(1.3rem, 2.65vw, 2.35rem);
+    line-height: 1.12;
+  }
+
+  dl {
+    display: grid;
+    grid-template-columns: 3fr 2fr;
+    gap: 10px 24px;
+    margin: 0;
+    font-size: clamp(.95rem, 1.35vw, 1.2rem);
+    line-height: 1.35;
+  }
+
+  dt { color: var(--accent); font-weight: 750; }
+  dd { margin: 2px 0 0; }
+  .controls {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+  }
+
+  button {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--ink);
+    padding: 6px 12px;
+    font: inherit;
+    font-weight: 650;
+    cursor: pointer;
+  }
+
+  #next { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  button[aria-disabled="true"] { opacity: .5; cursor: default; }
+  .step-count { color: var(--muted); font-variant-numeric: tabular-nums; }
+
+  @media (max-width: 620px) {
+    dl { grid-template-columns: 1fr; gap: 6px; }
+    .deck { height: auto; min-height: 100dvh; grid-template-rows: auto minmax(320px, 54dvh) auto; }
+  }
+
+  @media (max-height: 550px) {
+    .deck { height: auto; min-height: 100dvh; }
+  }
+</style>
+</head>
+<body>
+<main class="deck">
+  <header class="deck-header">
+    <h1>Fix-It Lab Repair Cafe</h1>
+    <span>Final demonstration</span>
+  </header>
+
+  <!-- Keep the live app mounted while the rubric slides advance. -->
+  <iframe src="http://localhost:3000/index.html" title="Live Fix-It Lab Repair Cafe app" allow="camera; clipboard-write"></iframe>
+
+  <footer class="deck-footer">
+    <p class="objective-label">Grading objective</p>
+
+    <section class="slide" aria-labelledby="requester-login">
+      <h2 id="requester-login">Requester logs in</h2>
+      <dl>
+        <div><dt>Do</dt><dd>Use the provided requester account, <strong>requester@repaircafe.com</strong>, and select <strong>Log in</strong>.</dd></div>
+        <div><dt>Show</dt><dd>The account email and the <strong>My repair requests</strong> workspace.</dd></div>
+      </dl>
+    </section>
+
+    <section class="slide" aria-labelledby="invalid-input" hidden>
+      <h2 id="invalid-input">The app handles invalid input</h2>
+      <dl>
+        <div><dt>Do</dt><dd>Fill the request form, using spaces for the item name. Select <strong>Submit request</strong>, then enter a real item name.</dd></div>
+        <div><dt>Show</dt><dd>The item name error and the form still available for correction.</dd></div>
+      </dl>
+    </section>
+
+    <section class="slide" aria-labelledby="submit-request" hidden>
+      <h2 id="submit-request">Requester submits a repair with an attachment</h2>
+      <dl>
+        <div><dt>Do</dt><dd>Enter a unique item name, category and problem description. Attach <strong>demo-repair-label.png</strong> and select <strong>Submit request</strong>.</dd></div>
+        <div><dt>Show</dt><dd><strong>Repair request submitted</strong> and the new item with status <strong>Submitted</strong>.</dd></div>
+      </dl>
+    </section>
+
+    <section class="slide" aria-labelledby="primary-ai" hidden>
+      <h2 id="primary-ai">Primary AI capability · Textract reads the label</h2>
+      <dl>
+        <div><dt>Do</dt><dd>On the new request, wait for extraction to finish and expand <strong>Extracted text</strong>.</dd></div>
+        <div><dt>Show</dt><dd>The label text extracted by Amazon Textract and its confidence scores.</dd></div>
+      </dl>
+    </section>
+
+    <section class="slide" aria-labelledby="review-ocr" hidden>
+      <h2 id="review-ocr">Requester reviews and corrects an AI result</h2>
+      <dl>
+        <div><dt>Do</dt><dd>Compare the extracted text with the label. Select <strong>Edit text</strong>, correct a line or its formatting, and select <strong>Save correction</strong>.</dd></div>
+        <div><dt>Show</dt><dd>The saved text with the <strong>Corrected</strong> indicator.</dd></div>
+      </dl>
+    </section>
+
+    <section class="slide" aria-labelledby="requester-logout" hidden>
+      <h2 id="requester-logout">Requester views the saved request and logs out</h2>
+      <dl>
+        <div><dt>Do</dt><dd>Point out the same item and its description in <strong>My repair requests</strong>, then select <strong>Log out</strong>.</dd></div>
+        <div><dt>Show</dt><dd>The saved request in the list, followed by the login form.</dd></div>
+      </dl>
+    </section>
+
+    <section class="slide" aria-labelledby="volunteer-claim" hidden>
+      <h2 id="volunteer-claim">Volunteer logs in, finds, and claims the request</h2>
+      <dl>
+        <div><dt>Do</dt><dd>Log in as <strong>volunteer-a@repaircafe.com</strong>. Search for the same item by name and select <strong>Claim</strong>.</dd></div>
+        <div><dt>Show</dt><dd>The item in <strong>My claimed requests</strong> with status <strong>Claimed</strong>.</dd></div>
+      </dl>
+    </section>
+
+    <section class="slide" aria-labelledby="repair-notes" hidden>
+      <h2 id="repair-notes">Volunteer saves diagnostic and repair notes</h2>
+      <dl>
+        <div><dt>Do</dt><dd>In <strong>My claimed requests</strong>, select <strong>View repair notes</strong>. Fill in <strong>Diagnostic notes</strong> and <strong>Repair steps</strong>, then select <strong>Save repair work</strong>.</dd></div>
+        <div><dt>Show</dt><dd><strong>Repair work saved</strong> and both entries on the repair record.</dd></div>
+      </dl>
+    </section>
+
+    <section class="slide" aria-labelledby="ai-extension" hidden>
+      <h2 id="ai-extension">AI extension · Bedrock drafts a repair handoff</h2>
+      <dl>
+        <div><dt>Do</dt><dd>Select <strong>Open saved handoff</strong>, then <strong>Generate handoff draft</strong>. Compare it with the saved notes, edit it, and select <strong>Approve handoff</strong>.</dd></div>
+        <div><dt>Show</dt><dd>The generated draft and the approved version after reopening the saved handoff.</dd></div>
+      </dl>
+    </section>
+
+    <section class="slide" aria-labelledby="update-status" hidden>
+      <h2 id="update-status">Volunteer updates the repair status</h2>
+      <dl>
+        <div><dt>Do</dt><dd>On the same item, choose <strong>Completed</strong> or <strong>Unresolved</strong> under <strong>Change status</strong>, then select <strong>Update status</strong>.</dd></div>
+        <div><dt>Show</dt><dd>The new status next to the item name.</dd></div>
+      </dl>
+    </section>
+
+    <section class="slide" aria-labelledby="sns-email" hidden>
+      <h2 id="sns-email">Requester receives an SNS status notification</h2>
+      <dl>
+        <div><dt>Do</dt><dd>Switch to the requester’s confirmed email inbox and open the SNS message for the status change. Return to this slide afterward.</dd></div>
+        <div><dt>Show</dt><dd>The received email with the same item name and its status transition.</dd></div>
+      </dl>
+    </section>
+
+    <section class="slide" aria-labelledby="confirm-outcome" hidden>
+      <h2 id="confirm-outcome">Requester logs back in and confirms the outcome</h2>
+      <dl>
+        <div><dt>Do</dt><dd>Log out as the volunteer, then log back in as the requester. Find the same item and select <strong>Acknowledge Completed outcome</strong> or <strong>Acknowledge Unresolved outcome</strong>.</dd></div>
+        <div><dt>Show</dt><dd>The outcome and the saved <strong>Requester acknowledged</strong> message.</dd></div>
+      </dl>
+    </section>
+
+    <section class="slide" aria-labelledby="final-logout" hidden>
+      <h2 id="final-logout">User logs out successfully</h2>
+      <dl>
+        <div><dt>Do</dt><dd>Select <strong>Log out</strong> in the requester’s account.</dd></div>
+        <div><dt>Show</dt><dd>The app returns to the <strong>Log in</strong> form.</dd></div>
+      </dl>
+    </section>
+
+    <nav class="controls" aria-label="Slide navigation">
+      <button type="button" id="previous">← Previous</button>
+      <span id="step-count" class="step-count" role="status"></span>
+      <button type="button" id="next">Next →</button>
+    </nav>
+  </footer>
+</main>
+
 <script>
-Reveal.initialize({hash:true, slideNumber:"c/t", transition:"fade", width:1200, height:720,
-  preloadIframes:false, plugins:[RevealNotes], keyboard:{82:() => {
-    for (const frame of document.querySelectorAll("#live iframe")) {
-      if (frame.src) frame.src = frame.dataset.src;
-    }
-  }}});
-</script></body></html>
+  const slides = Array.from(document.querySelectorAll(".slide"));
+  const previous = document.querySelector("#previous");
+  const next = document.querySelector("#next");
+  const stepCount = document.querySelector("#step-count");
+  let current = 0;
+
+  function showSlide(index) {
+    if (index < 0 || index >= slides.length) return;
+
+    slides[current].hidden = true;
+    current = index;
+    slides[current].hidden = false;
+    previous.setAttribute("aria-disabled", String(current === 0));
+    next.setAttribute("aria-disabled", String(current === slides.length - 1));
+    stepCount.textContent = `Slide ${current + 1} of ${slides.length}`;
+    history.replaceState(null, "", `#${current + 1}`);
+  }
+
+  function showFromHash() {
+    const index = Number(location.hash.slice(1)) - 1;
+    showSlide(Number.isInteger(index) && index >= 0 && index < slides.length ? index : 0);
+  }
+
+  previous.addEventListener("click", () => showSlide(current - 1));
+  next.addEventListener("click", () => showSlide(current + 1));
+  window.addEventListener("hashchange", showFromHash);
+  document.addEventListener("keydown", (event) => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const destinations = {
+      ArrowLeft: current - 1,
+      PageUp: current - 1,
+      ArrowRight: current + 1,
+      PageDown: current + 1,
+      Home: 0,
+      End: slides.length - 1
+    };
+    if (!Object.hasOwn(destinations, event.key)) return;
+    event.preventDefault();
+    showSlide(destinations[event.key]);
+  });
+
+  showFromHash();
+</script>
+</body>
+</html>
